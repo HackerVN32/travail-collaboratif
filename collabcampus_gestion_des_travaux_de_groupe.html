@@ -1,0 +1,1677 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CollabCampus — Gestion des Travaux de Groupe</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            200: '#c7d2fe',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        /* Custom subtle scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .kanban-col {
+            min-height: 420px;
+        }
+        .drag-over {
+            background-color: #eef2ff !important;
+            border-color: #6366f1 !important;
+            border-style: dashed !important;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-brand-100 selection:text-brand-900">
+
+    <!-- Main App Container -->
+    <div id="app" class="flex h-screen overflow-hidden bg-slate-50">
+        
+        <!-- Mobile Sidebar Backdrop -->
+        <div id="sidebar-backdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 z-20 bg-slate-900/50 backdrop-blur-sm hidden lg:hidden transition-opacity"></div>
+
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="fixed inset-y-0 left-0 z-30 w-72 bg-white border-r border-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 lg:static transition-transform duration-200 ease-in-out">
+            <!-- Brand Header -->
+            <div class="h-16 flex items-center justify-between px-6 border-b border-slate-100">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-700 flex items-center justify-center text-white shadow-sm shadow-brand-500/20">
+                        <i data-lucide="layers" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <span class="font-bold text-slate-900 tracking-tight text-base block leading-none">CollabCampus</span>
+                        <span class="text-[11px] font-medium text-slate-400 mt-1 block">Gestion de Groupes • 1BC</span>
+                    </div>
+                </div>
+                <button onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 text-slate-400 hover:text-slate-600 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Primary CTA -->
+            <div class="p-4">
+                <button onclick="openProjectModal()" class="w-full flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white font-medium text-sm py-2.5 px-4 rounded-xl shadow-sm shadow-brand-600/20 transition-all active:scale-[0.99]">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Nouveau Projet</span>
+                </button>
+            </div>
+
+            <!-- Navigation Menu -->
+            <div class="px-3 flex-1 overflow-y-auto space-y-6">
+                <!-- Main Views -->
+                <div>
+                    <p class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2">Espace de travail</p>
+                    <nav class="space-y-1">
+                        <button onclick="switchView('dashboard')" id="nav-dashboard" class="nav-item w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition-colors">
+                            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                            <span>Tableau de bord</span>
+                        </button>
+                        <button onclick="switchView('projects-list')" id="nav-projects-list" class="nav-item w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition-colors">
+                            <i data-lucide="folder-kanban" class="w-4 h-4"></i>
+                            <span>Tous les projets</span>
+                            <span id="sidebar-project-count" class="ml-auto text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-semibold">0</span>
+                        </button>
+                        <button onclick="switchView('team')" id="nav-team" class="nav-item w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition-colors">
+                            <i data-lucide="users" class="w-4 h-4"></i>
+                            <span>Membres & Équipes</span>
+                        </button>
+                    </nav>
+                </div>
+
+                <!-- Quick Project Switcher -->
+                <div>
+                    <div class="flex items-center justify-between px-3 mb-2">
+                        <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Mes Projets Actifs</p>
+                        <button onclick="openProjectModal()" title="Créer un projet" class="text-slate-400 hover:text-brand-600 transition-colors">
+                            <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                    <div id="sidebar-projects-menu" class="space-y-1">
+                        <!-- Dynamically populated -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer / Demo Reset -->
+            <div class="p-4 border-t border-slate-100 bg-slate-50/60">
+                <div class="bg-white border border-slate-200/80 rounded-xl p-3 mb-3">
+                    <div class="flex items-center gap-2 text-xs font-semibold text-slate-700 mb-1">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <span>Sujet N° 1 • Mini-Projet</span>
+                    </div>
+                    <p class="text-[11px] text-slate-500 leading-relaxed">
+                        Suivi collaboratif, attribution des tâches, échéances & avancement en temps réel.
+                    </p>
+                </div>
+                <button onclick="confirmResetDemo()" class="w-full flex items-center justify-center gap-2 text-xs font-medium text-slate-500 hover:text-slate-800 py-2 px-3 rounded-lg hover:bg-slate-200/50 transition-colors">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    <span>Réinitialiser les données démo</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+            
+            <!-- Top Header Bar -->
+            <header class="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-4 shrink-0">
+                <div class="flex items-center gap-3 min-w-0">
+                    <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 text-slate-500 hover:bg-slate-100 rounded-xl">
+                        <i data-lucide="menu" class="w-5 h-5"></i>
+                    </button>
+                    <div id="header-breadcrumb" class="flex items-center gap-2 text-sm truncate">
+                        <!-- Dynamic breadcrumb -->
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-3">
+                    <!-- Search Input -->
+                    <div class="relative hidden sm:block w-64">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="global-search" oninput="handleSearch(this.value)" placeholder="Rechercher une tâche, un projet..." class="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-100/80 border border-transparent focus:bg-white focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 rounded-xl outline-none transition-all">
+                    </div>
+
+                    <!-- User Profile Pill -->
+                    <div class="flex items-center gap-2.5 pl-3 border-l border-slate-200">
+                        <div class="w-8 h-8 rounded-full bg-brand-100 text-brand-700 font-semibold text-xs flex items-center justify-center border border-brand-200">
+                            ET
+                        </div>
+                        <div class="hidden md:block text-left">
+                            <p class="text-xs font-semibold text-slate-800 leading-none">Espace Étudiant</p>
+                            <p class="text-[11px] text-slate-400 mt-0.5">Chef de groupe</p>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Scrollable Main Workspace -->
+            <main id="main-content" class="flex-1 overflow-y-auto p-4 sm:p-8">
+                <!-- Dynamic Content Rendered Here -->
+            </main>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================== -->
+    <!-- MODALS                                     -->
+    <!-- ========================================== -->
+
+    <!-- 1. Modal: Créer / Modifier un Projet -->
+    <div id="modal-project" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center">
+                        <i data-lucide="folder-plus" class="w-4 h-4"></i>
+                    </div>
+                    <h3 id="modal-project-title" class="font-semibold text-slate-900">Créer un nouveau projet</h3>
+                </div>
+                <button onclick="closeModal('modal-project')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="form-project" onsubmit="saveProject(event)" class="p-6 space-y-4">
+                <input type="hidden" id="project-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Titre du projet <span class="text-rose-500">*</span></label>
+                    <input type="text" id="project-title" required placeholder="Ex: Développement Application Web E-Commerce" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Matière / Module <span class="text-rose-500">*</span></label>
+                        <input type="text" id="project-course" required placeholder="Ex: Génie Logiciel" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Date d'échéance globale <span class="text-rose-500">*</span></label>
+                        <input type="date" id="project-deadline" required class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Description & Objectifs</label>
+                    <textarea id="project-description" rows="3" placeholder="Décrivez brièvement le contexte, les livrables attendus et les objectifs du groupe..." class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none resize-none"></textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Couleur d'identification</label>
+                    <div class="flex items-center gap-3" id="project-color-picker">
+                        <label class="cursor-pointer"><input type="radio" name="projectColor" value="indigo" checked class="sr-only peer"><span class="w-7 h-7 rounded-full bg-indigo-600 block ring-offset-2 peer-checked:ring-2 peer-checked:ring-indigo-600"></span></label>
+                        <label class="cursor-pointer"><input type="radio" name="projectColor" value="emerald" class="sr-only peer"><span class="w-7 h-7 rounded-full bg-emerald-600 block ring-offset-2 peer-checked:ring-2 peer-checked:ring-emerald-600"></span></label>
+                        <label class="cursor-pointer"><input type="radio" name="projectColor" value="amber" class="sr-only peer"><span class="w-7 h-7 rounded-full bg-amber-500 block ring-offset-2 peer-checked:ring-2 peer-checked:ring-amber-500"></span></label>
+                        <label class="cursor-pointer"><input type="radio" name="projectColor" value="rose" class="sr-only peer"><span class="w-7 h-7 rounded-full bg-rose-600 block ring-offset-2 peer-checked:ring-2 peer-checked:ring-rose-600"></span></label>
+                        <label class="cursor-pointer"><input type="radio" name="projectColor" value="sky" class="sr-only peer"><span class="w-7 h-7 rounded-full bg-sky-600 block ring-offset-2 peer-checked:ring-2 peer-checked:ring-sky-600"></span></label>
+                    </div>
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                    <button type="button" onclick="closeModal('modal-project')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">Annuler</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white rounded-xl shadow-sm transition-colors">Enregistrer le projet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 2. Modal: Ajouter un Membre au Groupe -->
+    <div id="modal-member" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <i data-lucide="user-plus" class="w-4 h-4"></i>
+                    </div>
+                    <h3 class="font-semibold text-slate-900">Ajouter un membre au groupe</h3>
+                </div>
+                <button onclick="closeModal('modal-member')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="form-member" onsubmit="saveMember(event)" class="p-6 space-y-4">
+                <input type="hidden" id="member-project-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nom complet de l'étudiant <span class="text-rose-500">*</span></label>
+                    <input type="text" id="member-name" required placeholder="Ex: Yasmine Ben Ali" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Rôle dans le groupe <span class="text-rose-500">*</span></label>
+                    <select id="member-role" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none bg-white">
+                        <option value="Chef de projet">Chef de projet</option>
+                        <option value="Développeur Front-End">Développeur Front-End</option>
+                        <option value="Développeur Back-End">Développeur Back-End</option>
+                        <option value="Designer UI/UX">Designer UI/UX</option>
+                        <option value="Analyste & Rédaction">Analyste & Rédaction</option>
+                        <option value="Testeur & Qualité">Testeur & Qualité</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Adresse e-mail universitaire</label>
+                    <input type="email" id="member-email" placeholder="yasmine.benali@etudiant.univ.tn" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none">
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                    <button type="button" onclick="closeModal('modal-member')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">Annuler</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white rounded-xl shadow-sm transition-colors">Ajouter au groupe</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. Modal: Créer / Modifier une Tâche -->
+    <div id="modal-task" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <i data-lucide="check-square" class="w-4 h-4"></i>
+                    </div>
+                    <h3 id="modal-task-title" class="font-semibold text-slate-900">Créer et attribuer une tâche</h3>
+                </div>
+                <button onclick="closeModal('modal-task')" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="form-task" onsubmit="saveTask(event)" class="p-6 space-y-4">
+                <input type="hidden" id="task-project-id">
+                <input type="hidden" id="task-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Intitulé de la tâche <span class="text-rose-500">*</span></label>
+                    <input type="text" id="task-title" required placeholder="Ex: Concevoir le diagramme de classes UML" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Attribuer à (Membre) <span class="text-rose-500">*</span></label>
+                        <select id="task-assignee" required class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none bg-white">
+                            <!-- Populated dynamically with project members -->
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Date d'échéance <span class="text-rose-500">*</span></label>
+                        <input type="date" id="task-due-date" required class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none">
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">État de la tâche</label>
+                        <select id="task-status" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none bg-white">
+                            <option value="todo">À faire</option>
+                            <option value="in_progress">En cours</option>
+                            <option value="done">Terminée</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1.5">Priorité</label>
+                        <select id="task-priority" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none bg-white">
+                            <option value="low">Basse</option>
+                            <option value="medium" selected>Moyenne</option>
+                            <option value="high">Haute</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Détails / Consignes</label>
+                    <textarea id="task-description" rows="2" placeholder="Précisions sur le travail à réaliser..." class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:border-brand-500 focus:ring-2 focus:ring-brand-500/15 outline-none resize-none"></textarea>
+                </div>
+                <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
+                    <button type="button" onclick="closeModal('modal-task')" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition-colors">Annuler</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-medium bg-brand-600 hover:bg-brand-700 text-white rounded-xl shadow-sm transition-colors">Enregistrer la tâche</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. Custom Confirmation Modal (Replaces window.confirm) -->
+    <div id="modal-confirm" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm p-6 text-center">
+            <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto mb-4">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <h3 id="confirm-title" class="font-semibold text-slate-900 text-base mb-1.5">Confirmer l'action</h3>
+            <p id="confirm-message" class="text-sm text-slate-500 mb-6">Êtes-vous sûr de vouloir continuer ?</p>
+            <div class="flex items-center justify-center gap-3">
+                <button onclick="closeModal('modal-confirm')" class="flex-1 px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">Annuler</button>
+                <button id="confirm-action-btn" class="flex-1 px-4 py-2 text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-colors">Confirmer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- APPLICATION LOGIC (JAVASCRIPT)             -->
+    <!-- ========================================== -->
+    <script>
+        // Storage Key
+        const STORAGE_KEY = 'collabcampus_sujet1_v1';
+
+        // Default Initial Demo Data (Realistic Academic Group Projects)
+        const DEFAULT_DATA = {
+            projects: [
+                {
+                    id: 'proj-1',
+                    title: 'Application Web de Gestion E-Commerce',
+                    course: 'Développement Web & Bases de Données',
+                    description: 'Conception et développement d’une plateforme e-commerce complète avec panier dynamique, authentification sécurisée et tableau de bord administrateur.',
+                    deadline: '2026-12-10',
+                    color: 'indigo',
+                    members: [
+                        { id: 'm-1', name: 'Sarah Mansouri', role: 'Chef de projet', email: 'sarah.mansouri@univ.tn', avatarColor: 'bg-indigo-100 text-indigo-700' },
+                        { id: 'm-2', name: 'Mehdi Trabelsi', role: 'Développeur Back-End', email: 'mehdi.trabelsi@univ.tn', avatarColor: 'bg-emerald-100 text-emerald-700' },
+                        { id: 'm-3', name: 'Inès Gharbi', role: 'Designer UI/UX', email: 'ines.gharbi@univ.tn', avatarColor: 'bg-amber-100 text-amber-700' },
+                        { id: 'm-4', name: 'Youssef Khelifi', role: 'Développeur Front-End', email: 'youssef.khelifi@univ.tn', avatarColor: 'bg-sky-100 text-sky-700' }
+                    ],
+                    tasks: [
+                        { id: 't-101', title: 'Rédaction du cahier des charges & diagrammes UML', description: 'Cas d’utilisation, diagramme de classes et architecture globale.', assigneeId: 'm-1', dueDate: '2026-11-12', status: 'done', priority: 'high' },
+                        { id: 't-102', title: 'Maquettage des interfaces sur Figma', description: 'Écrans d’accueil, catalogue produits, panier et tunnel de paiement.', assigneeId: 'm-3', dueDate: '2026-11-15', status: 'done', priority: 'medium' },
+                        { id: 't-103', title: 'Création de l’API REST & Base de données SQL', description: 'Modélisation des tables Utilisateurs, Produits et Commandes.', assigneeId: 'm-2', dueDate: '2026-11-22', status: 'in_progress', priority: 'high' },
+                        { id: 't-104', title: 'Intégration du catalogue et filtres dynamiques', description: 'Développement responsive avec recherche instantanée.', assigneeId: 'm-4', dueDate: '2026-11-25', status: 'in_progress', priority: 'medium' },
+                        { id: 't-105', title: 'Tests fonctionnels et déploiement final', description: 'Vérification des scénarios de commande et préparation de la soutenance.', assigneeId: 'm-1', dueDate: '2026-12-05', status: 'todo', priority: 'high' }
+                    ]
+                },
+                {
+                    id: 'proj-2',
+                    title: 'Analyse Prédictive & Machine Learning',
+                    course: 'Intelligence Artificielle',
+                    description: 'Étude comparative des algorithmes de classification pour la prédiction de la réussite étudiante à partir de jeux de données académiques.',
+                    deadline: '2026-11-30',
+                    color: 'emerald',
+                    members: [
+                        { id: 'm-5', name: 'Amine Bouazizi', role: 'Chef de projet', email: 'amine.bouazizi@univ.tn', avatarColor: 'bg-purple-100 text-purple-700' },
+                        { id: 'm-6', name: 'Lina Dridi', role: 'Analyste & Rédaction', email: 'lina.dridi@univ.tn', avatarColor: 'bg-rose-100 text-rose-700' },
+                        { id: 'm-7', name: 'Karim Jebali', role: 'Développeur Back-End', email: 'karim.jebali@univ.tn', avatarColor: 'bg-teal-100 text-teal-700' }
+                    ],
+                    tasks: [
+                        { id: 't-201', title: 'Nettoyage et préparation du Dataset', description: 'Traitement des valeurs manquantes et normalisation.', assigneeId: 'm-6', dueDate: '2026-11-14', status: 'done', priority: 'high' },
+                        { id: 't-202', title: 'Entraînement des modèles Random Forest & SVM', description: 'Optimisation des hyperparamètres et validation croisée.', assigneeId: 'm-7', dueDate: '2026-11-20', status: 'in_progress', priority: 'high' },
+                        { id: 't-203', title: 'Rédaction du rapport scientifique LaTeX', description: 'Synthèse des courbes ROC, matrices de confusion et conclusion.', assigneeId: 'm-5', dueDate: '2026-11-28', status: 'todo', priority: 'medium' }
+                    ]
+                },
+                {
+                    id: 'proj-3',
+                    title: 'Stratégie de Lancement Produit Éco-Responsable',
+                    course: 'Marketing Digital & Gestion',
+                    description: 'Élaboration d’un plan marketing complet, étude de marché quantitative et budget prévisionnel sur 12 mois.',
+                    deadline: '2026-12-18',
+                    color: 'amber',
+                    members: [
+                        { id: 'm-8', name: 'Nour El Houda', role: 'Chef de projet', email: 'nour.elhouda@univ.tn', avatarColor: 'bg-amber-100 text-amber-700' },
+                        { id: 'm-9', name: 'Sami Ayari', role: 'Analyste & Rédaction', email: 'sami.ayari@univ.tn', avatarColor: 'bg-blue-100 text-blue-700' }
+                    ],
+                    tasks: [
+                        { id: 't-301', title: 'Sondage auprès de 150 consommateurs', description: 'Analyse des habitudes d’achat éco-responsables.', assigneeId: 'm-9', dueDate: '2026-11-19', status: 'done', priority: 'medium' },
+                        { id: 't-302', title: 'Benchmark de la concurrence', description: 'Analyse SWOT des 5 acteurs principaux du secteur.', assigneeId: 'm-8', dueDate: '2026-11-27', status: 'todo', priority: 'low' }
+                    ]
+                }
+            ]
+        };
+
+        // Application State
+        let state = {
+            projects: [],
+            currentView: 'dashboard', // 'dashboard' | 'projects-list' | 'project-detail' | 'team'
+            selectedProjectId: null,
+            projectTab: 'kanban', // 'kanban' | 'list'
+            taskFilterMember: 'all',
+            taskFilterStatus: 'all',
+            searchQuery: ''
+        };
+
+        // Initialize App
+        function initApp() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) {
+                try {
+                    state.projects = JSON.parse(saved);
+                } catch (e) {
+                    state.projects = JSON.parse(JSON.stringify(DEFAULT_DATA.projects));
+                }
+            } else {
+                state.projects = JSON.parse(JSON.stringify(DEFAULT_DATA.projects));
+                saveState();
+            }
+
+            if (state.projects.length > 0) {
+                state.selectedProjectId = state.projects[0].id;
+            }
+
+            renderAll();
+        }
+
+        function saveState() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state.projects));
+        }
+
+        // Utility Helpers
+        function getInitials(name) {
+            return name
+                .split(' ')
+                .map(part => part[0])
+                .join('')
+                .toUpperCase()
+                .slice(0, 2);
+        }
+
+        function calculateProjectProgress(project) {
+            if (!project.tasks || project.tasks.length === 0) return 0;
+            const doneCount = project.tasks.filter(t => t.status === 'done').length;
+            return Math.round((doneCount / project.tasks.length) * 100);
+        }
+
+        function formatDateFr(dateStr) {
+            if (!dateStr) return 'Non définie';
+            const date = new Date(dateStr + 'T00:00:00');
+            return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        function getDeadlineStatus(dateStr, isDone = false) {
+            if (isDone) return { label: 'Terminée', class: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: 'check-circle-2' };
+            if (!dateStr) return { label: 'Sans date', class: 'bg-slate-100 text-slate-600 border-slate-200', icon: 'calendar' };
+            
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const due = new Date(dateStr + 'T00:00:00');
+            const diffDays = Math.ceil((due - today) / (1000 * 60 * 60 * 24));
+
+            if (diffDays < 0) {
+                return { label: `En retard (${Math.abs(diffDays)}j)`, class: 'bg-rose-50 text-rose-700 border-rose-200', icon: 'alert-circle' };
+            } else if (diffDays === 0) {
+                return { label: "Aujourd'hui", class: 'bg-amber-50 text-amber-700 border-amber-200', icon: 'clock' };
+            } else if (diffDays <= 4) {
+                return { label: `Dans ${diffDays}j`, class: 'bg-amber-50 text-amber-700 border-amber-200', icon: 'clock' };
+            } else {
+                return { label: formatDateFr(dateStr), class: 'bg-slate-100 text-slate-600 border-slate-200', icon: 'calendar' };
+            }
+        }
+
+        function getColorClasses(color) {
+            const map = {
+                indigo: { bg: 'bg-indigo-600', light: 'bg-indigo-50', text: 'text-indigo-600', border: 'border-indigo-200', bar: 'bg-indigo-600' },
+                emerald: { bg: 'bg-emerald-600', light: 'bg-emerald-50', text: 'text-emerald-600', border: 'border-emerald-200', bar: 'bg-emerald-600' },
+                amber: { bg: 'bg-amber-500', light: 'bg-amber-50', text: 'text-amber-600', border: 'border-amber-200', bar: 'bg-amber-500' },
+                rose: { bg: 'bg-rose-600', light: 'bg-rose-50', text: 'text-rose-600', border: 'border-rose-200', bar: 'bg-rose-600' },
+                sky: { bg: 'bg-sky-600', light: 'bg-sky-50', text: 'text-sky-600', border: 'border-sky-200', bar: 'bg-sky-600' }
+            };
+            return map[color] || map.indigo;
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const iconName = type === 'success' ? 'check-circle' : 'info';
+            const colorClass = type === 'success' ? 'bg-slate-900 text-white' : 'bg-brand-600 text-white';
+            
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg text-sm font-medium ${colorClass} transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.innerHTML = `<i data-lucide="${iconName}" class="w-4 h-4 text-emerald-400 shrink-0"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            lucide.createIcons({ nodes: [toast] });
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Navigation & View Switching
+        function switchView(view, projectId = null) {
+            state.currentView = view;
+            if (projectId) {
+                state.selectedProjectId = projectId;
+                state.taskFilterMember = 'all';
+                state.taskFilterStatus = 'all';
+            }
+            // Close mobile sidebar if open
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+                sidebar.classList.add('-translate-x-full');
+                backdrop.classList.add('hidden');
+            }
+            renderAll();
+        }
+
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebar-backdrop');
+            sidebar.classList.toggle('-translate-x-full');
+            backdrop.classList.toggle('hidden');
+        }
+
+        function handleSearch(query) {
+            state.searchQuery = query.toLowerCase().trim();
+            renderMainContent();
+        }
+
+        // Master Render
+        function renderAll() {
+            renderSidebar();
+            renderHeaderBreadcrumb();
+            renderMainContent();
+            lucide.createIcons();
+        }
+
+        function renderSidebar() {
+            // Highlight active nav item
+            document.querySelectorAll('.nav-item').forEach(el => {
+                el.classList.remove('bg-brand-50', 'text-brand-700', 'font-semibold');
+                el.classList.add('text-slate-600', 'hover:bg-slate-100/80', 'hover:text-slate-900');
+            });
+
+            const activeNavId = state.currentView === 'project-detail' ? null : `nav-${state.currentView}`;
+            if (activeNavId && document.getElementById(activeNavId)) {
+                const activeEl = document.getElementById(activeNavId);
+                activeEl.classList.remove('text-slate-600', 'hover:bg-slate-100/80', 'hover:text-slate-900');
+                activeEl.classList.add('bg-brand-50', 'text-brand-700', 'font-semibold');
+            }
+
+            document.getElementById('sidebar-project-count').textContent = state.projects.length;
+
+            // Render project quick links
+            const menuContainer = document.getElementById('sidebar-projects-menu');
+            if (state.projects.length === 0) {
+                menuContainer.innerHTML = `<p class="px-3 py-2 text-xs text-slate-400 italic">Aucun projet créé</p>`;
+                return;
+            }
+
+            menuContainer.innerHTML = state.projects.map(proj => {
+                const isSelected = state.currentView === 'project-detail' && state.selectedProjectId === proj.id;
+                const progress = calculateProjectProgress(proj);
+                const c = getColorClasses(proj.color);
+                return `
+                    <button onclick="switchView('project-detail', '${proj.id}')" class="w-full flex items-center justify-between gap-2 px-3 py-2 text-sm rounded-xl transition-colors ${isSelected ? 'bg-slate-100 text-slate-900 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="w-2.5 h-2.5 rounded-full ${c.bg} shrink-0"></span>
+                            <span class="truncate">${proj.title}</span>
+                        </div>
+                        <span class="text-[11px] font-medium text-slate-400 shrink-0">${progress}%</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function renderHeaderBreadcrumb() {
+            const container = document.getElementById('header-breadcrumb');
+            if (state.currentView === 'dashboard') {
+                container.innerHTML = `
+                    <span class="text-slate-400 font-medium">CollabCampus</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300"></i>
+                    <span class="font-semibold text-slate-900">Tableau de bord & Suivi Global</span>
+                `;
+            } else if (state.currentView === 'projects-list') {
+                container.innerHTML = `
+                    <span class="text-slate-400 font-medium">CollabCampus</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300"></i>
+                    <span class="font-semibold text-slate-900">Tous les Projets de Groupe</span>
+                `;
+            } else if (state.currentView === 'team') {
+                container.innerHTML = `
+                    <span class="text-slate-400 font-medium">CollabCampus</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300"></i>
+                    <span class="font-semibold text-slate-900">Membres & Répartition de Charge</span>
+                `;
+            } else if (state.currentView === 'project-detail') {
+                const proj = state.projects.find(p => p.id === state.selectedProjectId);
+                container.innerHTML = `
+                    <button onclick="switchView('projects-list')" class="text-slate-400 hover:text-slate-700 font-medium transition-colors">Projets</button>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300"></i>
+                    <span class="font-semibold text-slate-900 truncate">${proj ? proj.title : 'Détail du projet'}</span>
+                `;
+            }
+        }
+
+        function renderMainContent() {
+            const main = document.getElementById('main-content');
+            if (state.currentView === 'dashboard') {
+                main.innerHTML = buildDashboardHTML();
+            } else if (state.currentView === 'projects-list') {
+                main.innerHTML = buildProjectsListHTML();
+            } else if (state.currentView === 'team') {
+                main.innerHTML = buildTeamViewHTML();
+            } else if (state.currentView === 'project-detail') {
+                main.innerHTML = buildProjectDetailHTML();
+            }
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // VIEW 1: TABLEAU DE BORD (DASHBOARD)
+        // ==========================================
+        function buildDashboardHTML() {
+            const totalProjects = state.projects.length;
+            const allTasks = state.projects.flatMap(p => p.tasks.map(t => ({ ...t, projectTitle: p.title, projectId: p.id, projectColor: p.color, members: p.members })));
+            const totalTasks = allTasks.length;
+            const doneTasks = allTasks.filter(t => t.status === 'done').length;
+            const inProgressTasks = allTasks.filter(t => t.status === 'in_progress').length;
+            const todoTasks = allTasks.filter(t => t.status === 'todo').length;
+            const globalCompletion = totalTasks > 0 ? Math.round((doneTasks / totalTasks) * 100) : 0;
+
+            // Unique members count
+            const uniqueMemberNames = new Set(state.projects.flatMap(p => p.members.map(m => m.name)));
+
+            // Upcoming / urgent tasks
+            const pendingTasks = allTasks
+                .filter(t => t.status !== 'done')
+                .filter(t => !state.searchQuery || t.title.toLowerCase().includes(state.searchQuery) || t.projectTitle.toLowerCase().includes(state.searchQuery))
+                .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))
+                .slice(0, 6);
+
+            return `
+                <div class="max-w-7xl mx-auto space-y-8">
+                    <!-- Welcome Hero Banner -->
+                    <div class="bg-white border border-slate-200/90 rounded-2xl p-6 sm:p-7 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
+                        <div class="space-y-1.5">
+                            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 text-xs font-semibold">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                <span>Suivi des Travaux en Groupe</span>
+                            </div>
+                            <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Tableau de bord général</h1>
+                            <p class="text-sm text-slate-500 max-w-2xl">
+                                Pilotez l'avancement de vos projets universitaires, répartissez les tâches entre les membres du groupe et respectez chaque échéance.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-3 shrink-0">
+                            <button onclick="openProjectModal()" class="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-sm transition-all">
+                                <i data-lucide="folder-plus" class="w-4 h-4"></i>
+                                <span>Créer un projet</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- KPI Metrics Cards -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-sm">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Projets Actifs</span>
+                                <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                                    <i data-lucide="folder-kanban" class="w-4 h-4"></i>
+                                </div>
+                            </div>
+                            <div class="flex items-baseline gap-2">
+                                <span class="text-3xl font-bold text-slate-900">${totalProjects}</span>
+                                <span class="text-xs text-slate-500">groupes de travail</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-sm">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Avancement Global</span>
+                                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                    <i data-lucide="trending-up" class="w-4 h-4"></i>
+                                </div>
+                            </div>
+                            <div class="flex items-baseline justify-between mb-2">
+                                <span class="text-3xl font-bold text-slate-900">${globalCompletion}%</span>
+                                <span class="text-xs font-medium text-emerald-600">${doneTasks}/${totalTasks} tâches</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: ${globalCompletion}%"></div>
+                            </div>
+                        </div>
+
+                        <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-sm">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tâches en Cours</span>
+                                <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                                    <i data-lucide="loader" class="w-4 h-4"></i>
+                                </div>
+                            </div>
+                            <div class="flex items-baseline gap-2">
+                                <span class="text-3xl font-bold text-slate-900">${inProgressTasks}</span>
+                                <span class="text-xs text-slate-500">+ ${todoTasks} à faire</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-sm">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Étudiants Mobilisés</span>
+                                <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                                    <i data-lucide="users" class="w-4 h-4"></i>
+                                </div>
+                            </div>
+                            <div class="flex items-baseline gap-2">
+                                <span class="text-3xl font-bold text-slate-900">${uniqueMemberNames.size}</span>
+                                <span class="text-xs text-slate-500">membres actifs</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Main Grid: Projects Progress + Upcoming Deadlines -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        
+                        <!-- Left 2 Cols: Project Progress Cards -->
+                        <div class="lg:col-span-2 space-y-4">
+                            <div class="flex items-center justify-between">
+                                <h2 class="text-base font-bold text-slate-900">Avancement par Projet</h2>
+                                <button onclick="switchView('projects-list')" class="text-xs font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1">
+                                    <span>Voir tout</span>
+                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+
+                            <div class="space-y-4">
+                                ${state.projects.map(proj => {
+                                    const progress = calculateProjectProgress(proj);
+                                    const done = proj.tasks.filter(t => t.status === 'done').length;
+                                    const inProg = proj.tasks.filter(t => t.status === 'in_progress').length;
+                                    const todo = proj.tasks.filter(t => t.status === 'todo').length;
+                                    const c = getColorClasses(proj.color);
+                                    const deadlineInfo = getDeadlineStatus(proj.deadline, progress === 100 && proj.tasks.length > 0);
+
+                                    return `
+                                        <div onclick="switchView('project-detail', '${proj.id}')" class="group bg-white border border-slate-200/90 hover:border-brand-300 rounded-2xl p-5 shadow-sm hover:shadow-md transition-all cursor-pointer">
+                                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                                                <div>
+                                                    <div class="flex items-center gap-2 mb-1">
+                                                        <span class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold ${c.light} ${c.text}">${proj.course}</span>
+                                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border ${deadlineInfo.class}">
+                                                            <i data-lucide="${deadlineInfo.icon}" class="w-3 h-3"></i>
+                                                            ${deadlineInfo.label}
+                                                        </span>
+                                                    </div>
+                                                    <h3 class="text-base font-bold text-slate-900 group-hover:text-brand-600 transition-colors">${proj.title}</h3>
+                                                </div>
+                                                <div class="flex items-center -space-x-2 shrink-0">
+                                                    ${proj.members.map(m => `
+                                                        <div title="${m.name} (${m.role})" class="w-8 h-8 rounded-full ${m.avatarColor || 'bg-slate-200 text-slate-700'} border-2 border-white flex items-center justify-center text-xs font-bold">
+                                                            ${getInitials(m.name)}
+                                                        </div>
+                                                    `).join('')}
+                                                </div>
+                                            </div>
+
+                                            <!-- Progress Bar -->
+                                            <div class="space-y-2">
+                                                <div class="flex items-center justify-between text-xs">
+                                                    <span class="font-medium text-slate-500">Progression du groupe</span>
+                                                    <span class="font-bold text-slate-900">${progress}%</span>
+                                                </div>
+                                                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                                    <div class="h-full ${c.bar} rounded-full transition-all duration-500" style="width: ${progress}%"></div>
+                                                </div>
+                                                <div class="flex items-center gap-4 pt-1 text-[11px] text-slate-500">
+                                                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-slate-300"></span> ${todo} à faire</span>
+                                                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span> ${inProg} en cours</span>
+                                                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> ${done} terminées</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+
+                        <!-- Right Col: Prochaines Échéances -->
+                        <div class="space-y-4">
+                            <h2 class="text-base font-bold text-slate-900">Prochaines Échéances</h2>
+                            <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-sm space-y-3">
+                                ${pendingTasks.length === 0 ? `
+                                    <div class="text-center py-8">
+                                        <div class="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-2">
+                                            <i data-lucide="check-check" class="w-5 h-5"></i>
+                                        </div>
+                                        <p class="text-sm font-medium text-slate-700">Toutes les tâches sont à jour !</p>
+                                    </div>
+                                ` : pendingTasks.map(task => {
+                                    const member = task.members.find(m => m.id === task.assigneeId);
+                                    const deadlineInfo = getDeadlineStatus(task.dueDate, false);
+                                    return `
+                                        <div onclick="switchView('project-detail', '${task.projectId}')" class="p-3 rounded-xl border border-slate-100 hover:border-slate-200 hover:bg-slate-50/70 transition-all cursor-pointer">
+                                            <div class="flex items-start justify-between gap-2 mb-1.5">
+                                                <p class="text-xs font-semibold text-slate-800 line-clamp-1">${task.title}</p>
+                                                <span class="shrink-0 px-2 py-0.5 rounded text-[10px] font-semibold border ${deadlineInfo.class}">
+                                                    ${deadlineInfo.label}
+                                                </span>
+                                            </div>
+                                            <p class="text-[11px] text-slate-400 truncate mb-2">${task.projectTitle}</p>
+                                            <div class="flex items-center justify-between">
+                                                <div class="flex items-center gap-1.5">
+                                                    <span class="w-5 h-5 rounded-full ${member ? member.avatarColor : 'bg-slate-200'} text-[10px] font-bold flex items-center justify-center">
+                                                        ${member ? getInitials(member.name) : '?'}
+                                                    </span>
+                                                    <span class="text-[11px] text-slate-600 font-medium">${member ? member.name : 'Non assignée'}</span>
+                                                </div>
+                                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${task.status === 'in_progress' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}">
+                                                    ${task.status === 'in_progress' ? 'En cours' : 'À faire'}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // VIEW 2: TOUS LES PROJETS (PROJECTS LIST)
+        // ==========================================
+        function buildProjectsListHTML() {
+            const filtered = state.projects.filter(p => 
+                !state.searchQuery || 
+                p.title.toLowerCase().includes(state.searchQuery) || 
+                p.course.toLowerCase().includes(state.searchQuery)
+            );
+
+            return `
+                <div class="max-w-7xl mx-auto space-y-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <h1 class="text-2xl font-bold text-slate-900">Tous les Projets de Groupe</h1>
+                            <p class="text-sm text-slate-500">Gérez vos différents groupes de travail et suivez leur progression.</p>
+                        </div>
+                        <button onclick="openProjectModal()" class="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-sm transition-all self-start">
+                            <i data-lucide="plus" class="w-4 h-4"></i>
+                            <span>Nouveau Projet</span>
+                        </button>
+                    </div>
+
+                    ${filtered.length === 0 ? `
+                        <div class="bg-white border border-slate-200 rounded-2xl p-12 text-center">
+                            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                                <i data-lucide="folder-open" class="w-6 h-6"></i>
+                            </div>
+                            <h3 class="text-base font-semibold text-slate-900 mb-1">Aucun projet trouvé</h3>
+                            <p class="text-sm text-slate-500 mb-4">Commencez par créer un nouveau projet de groupe pour organiser vos tâches.</p>
+                            <button onclick="openProjectModal()" class="inline-flex items-center gap-2 bg-brand-600 text-white text-sm font-medium px-4 py-2 rounded-xl">
+                                <i data-lucide="plus" class="w-4 h-4"></i> Créer un projet
+                            </button>
+                        </div>
+                    ` : `
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                            ${filtered.map(proj => {
+                                const progress = calculateProjectProgress(proj);
+                                const c = getColorClasses(proj.color);
+                                const deadlineInfo = getDeadlineStatus(proj.deadline, progress === 100 && proj.tasks.length > 0);
+                                return `
+                                    <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col justify-between">
+                                        <div>
+                                            <div class="flex items-start justify-between gap-2 mb-3">
+                                                <span class="px-2.5 py-1 rounded-lg text-xs font-semibold ${c.light} ${c.text}">${proj.course}</span>
+                                                <div class="flex items-center gap-1">
+                                                    <button onclick="openProjectModal('${proj.id}')" title="Modifier" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors">
+                                                        <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
+                                                    </button>
+                                                    <button onclick="confirmDeleteProject('${proj.id}')" title="Supprimer" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors">
+                                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <h3 onclick="switchView('project-detail', '${proj.id}')" class="text-lg font-bold text-slate-900 hover:text-brand-600 cursor-pointer mb-2 transition-colors">${proj.title}</h3>
+                                            <p class="text-xs text-slate-500 line-clamp-2 mb-5 leading-relaxed">${proj.description || 'Aucune description renseignée.'}</p>
+                                        </div>
+
+                                        <div class="space-y-4 pt-4 border-t border-slate-100">
+                                            <div>
+                                                <div class="flex items-center justify-between text-xs mb-1.5">
+                                                    <span class="text-slate-500 font-medium">Avancement (${proj.tasks.filter(t => t.status === 'done').length}/${proj.tasks.length} tâches)</span>
+                                                    <span class="font-bold text-slate-900">${progress}%</span>
+                                                </div>
+                                                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                                                    <div class="h-full ${c.bar} rounded-full transition-all duration-300" style="width: ${progress}%"></div>
+                                                </div>
+                                            </div>
+
+                                            <div class="flex items-center justify-between">
+                                                <div class="flex items-center -space-x-2">
+                                                    ${proj.members.map(m => `
+                                                        <div title="${m.name}" class="w-7 h-7 rounded-full ${m.avatarColor || 'bg-slate-200 text-slate-700'} border-2 border-white flex items-center justify-center text-[10px] font-bold">
+                                                            ${getInitials(m.name)}
+                                                        </div>
+                                                    `).join('')}
+                                                    <button onclick="openMemberModal('${proj.id}')" title="Ajouter un membre" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-brand-100 text-slate-600 hover:text-brand-700 border-2 border-white flex items-center justify-center text-xs transition-colors">
+                                                        +
+                                                    </button>
+                                                </div>
+                                                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium border ${deadlineInfo.class}">
+                                                    <i data-lucide="${deadlineInfo.icon}" class="w-3 h-3"></i>
+                                                    ${deadlineInfo.label}
+                                                </span>
+                                            </div>
+
+                                            <button onclick="switchView('project-detail', '${proj.id}')" class="w-full py-2 px-3 bg-slate-50 hover:bg-brand-50 text-slate-700 hover:text-brand-700 font-semibold text-xs rounded-xl border border-slate-200/80 hover:border-brand-200 transition-colors flex items-center justify-center gap-1.5">
+                                                <span>Ouvrir l'espace du groupe</span>
+                                                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // VIEW 3: DÉTAIL D'UN PROJET (KANBAN & LISTE)
+        // ==========================================
+        function buildProjectDetailHTML() {
+            const proj = state.projects.find(p => p.id === state.selectedProjectId);
+            if (!proj) {
+                return `<div class="text-center py-12"><p class="text-slate-500">Projet introuvable.</p></div>`;
+            }
+
+            const progress = calculateProjectProgress(proj);
+            const c = getColorClasses(proj.color);
+            const deadlineInfo = getDeadlineStatus(proj.deadline, progress === 100 && proj.tasks.length > 0);
+
+            // Filter tasks
+            const filteredTasks = proj.tasks.filter(t => {
+                const matchMember = state.taskFilterMember === 'all' || t.assigneeId === state.taskFilterMember;
+                const matchSearch = !state.searchQuery || t.title.toLowerCase().includes(state.searchQuery) || (t.description && t.description.toLowerCase().includes(state.searchQuery));
+                return matchMember && matchSearch;
+            });
+
+            const todoTasks = filteredTasks.filter(t => t.status === 'todo');
+            const inProgressTasks = filteredTasks.filter(t => t.status === 'in_progress');
+            const doneTasks = filteredTasks.filter(t => t.status === 'done');
+
+            return `
+                <div class="max-w-7xl mx-auto space-y-6">
+                    
+                    <!-- Project Header Card -->
+                    <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-sm">
+                        <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
+                            <div class="space-y-2 max-w-2xl">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold ${c.light} ${c.text}">${proj.course}</span>
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg text-xs font-medium border ${deadlineInfo.class}">
+                                        <i data-lucide="${deadlineInfo.icon}" class="w-3.5 h-3.5"></i>
+                                        Échéance : ${formatDateFr(proj.deadline)} (${deadlineInfo.label})
+                                    </span>
+                                </div>
+                                <h1 class="text-2xl font-bold text-slate-900 tracking-tight">${proj.title}</h1>
+                                <p class="text-sm text-slate-500 leading-relaxed">${proj.description || 'Aucune description.'}</p>
+                            </div>
+
+                            <!-- Action Buttons -->
+                            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                                <button onclick="openMemberModal('${proj.id}')" class="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition-colors">
+                                    <i data-lucide="user-plus" class="w-4 h-4 text-slate-500"></i>
+                                    <span>Ajouter un membre</span>
+                                </button>
+                                <button onclick="openTaskModal('${proj.id}')" class="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-brand-600 hover:bg-brand-700 rounded-xl shadow-sm transition-colors">
+                                    <i data-lucide="plus" class="w-4 h-4"></i>
+                                    <span>Nouvelle Tâche</span>
+                                </button>
+                                <button onclick="openProjectModal('${proj.id}')" title="Paramètres du projet" class="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl border border-slate-200 transition-colors">
+                                    <i data-lucide="settings" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Bottom Strip: Members List + Real-time Progress Bar -->
+                        <div class="mt-6 pt-5 border-t border-slate-100 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                            
+                            <!-- Group Members -->
+                            <div class="lg:col-span-7">
+                                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Membres du groupe (${proj.members.length})</p>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    ${proj.members.map(m => `
+                                        <div class="group inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 bg-slate-50 hover:bg-slate-100 border border-slate-200/80 rounded-full transition-colors">
+                                            <span class="w-6 h-6 rounded-full ${m.avatarColor || 'bg-indigo-100 text-indigo-700'} text-[10px] font-bold flex items-center justify-center">
+                                                ${getInitials(m.name)}
+                                            </span>
+                                            <div class="text-left">
+                                                <span class="text-xs font-semibold text-slate-800 block leading-none">${m.name}</span>
+                                                <span class="text-[10px] text-slate-400 block leading-none mt-0.5">${m.role}</span>
+                                            </div>
+                                            ${proj.members.length > 1 ? `
+                                                <button onclick="removeMember('${proj.id}', '${m.id}')" title="Retirer du groupe" class="ml-1 text-slate-300 hover:text-rose-500 transition-colors">
+                                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            ` : ''}
+                                        </div>
+                                    `).join('')}
+                                    <button onclick="openMemberModal('${proj.id}')" class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-brand-600 hover:bg-brand-50 border border-dashed border-brand-300 rounded-full transition-colors">
+                                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                        <span>Membre</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Project Progress Indicator -->
+                            <div class="lg:col-span-5 bg-slate-50/80 border border-slate-200/70 rounded-xl p-3.5">
+                                <div class="flex items-center justify-between mb-1.5">
+                                    <span class="text-xs font-semibold text-slate-700">Avancement global du projet</span>
+                                    <span class="text-sm font-bold ${c.text}">${progress}%</span>
+                                </div>
+                                <div class="w-full h-2.5 bg-slate-200/80 rounded-full overflow-hidden mb-1.5">
+                                    <div class="h-full ${c.bar} rounded-full transition-all duration-500" style="width: ${progress}%"></div>
+                                </div>
+                                <div class="flex items-center justify-between text-[11px] text-slate-500">
+                                    <span>${proj.tasks.filter(t => t.status === 'done').length} terminée(s) sur ${proj.tasks.length}</span>
+                                    <span>${proj.tasks.filter(t => t.status === 'in_progress').length} en cours</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Toolbar: View Switcher (Kanban / List) + Member Filter -->
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="inline-flex p-1 bg-slate-200/70 rounded-xl self-start">
+                            <button onclick="setProjectTab('kanban')" class="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all ${state.projectTab === 'kanban' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+                                <i data-lucide="kanban" class="w-3.5 h-3.5"></i>
+                                <span>Tableau Kanban</span>
+                            </button>
+                            <button onclick="setProjectTab('list')" class="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-all ${state.projectTab === 'list' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+                                <i data-lucide="list" class="w-3.5 h-3.5"></i>
+                                <span>Vue Liste</span>
+                            </button>
+                        </div>
+
+                        <!-- Filter by Assignee -->
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-medium text-slate-500">Filtrer par membre :</span>
+                            <select onchange="setTaskMemberFilter(this.value)" class="text-xs font-medium bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-700 outline-none focus:border-brand-500">
+                                <option value="all" ${state.taskFilterMember === 'all' ? 'selected' : ''}>Tous les membres (${proj.tasks.length})</option>
+                                ${proj.members.map(m => `
+                                    <option value="${m.id}" ${state.taskFilterMember === m.id ? 'selected' : ''}>${m.name}</option>
+                                `).join('')}
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Content: Kanban Board or Table List -->
+                    ${state.projectTab === 'kanban' ? buildKanbanBoardHTML(proj, todoTasks, inProgressTasks, doneTasks) : buildTaskListTableHTML(proj, filteredTasks)}
+
+                </div>
+            `;
+        }
+
+        function buildKanbanBoardHTML(proj, todoTasks, inProgressTasks, doneTasks) {
+            const columns = [
+                { id: 'todo', title: 'À faire', badgeClass: 'bg-slate-200 text-slate-700', dotClass: 'bg-slate-400', tasks: todoTasks },
+                { id: 'in_progress', title: 'En cours', badgeClass: 'bg-amber-100 text-amber-800', dotClass: 'bg-amber-500', tasks: inProgressTasks },
+                { id: 'done', title: 'Terminée', badgeClass: 'bg-emerald-100 text-emerald-800', dotClass: 'bg-emerald-500', tasks: doneTasks }
+            ];
+
+            return `
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+                    ${columns.map(col => `
+                        <div 
+                            ondragover="handleDragOver(event)" 
+                            ondragleave="handleDragLeave(event)" 
+                            ondrop="handleDrop(event, '${proj.id}', '${col.id}')"
+                            class="kanban-col bg-slate-100/80 border border-slate-200/80 rounded-2xl p-4 transition-colors"
+                        >
+                            <!-- Column Header -->
+                            <div class="flex items-center justify-between mb-3.5 px-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2.5 h-2.5 rounded-full ${col.dotClass}"></span>
+                                    <h3 class="text-sm font-bold text-slate-800">${col.title}</h3>
+                                    <span class="px-2 py-0.5 text-xs font-bold rounded-full ${col.badgeClass}">${col.tasks.length}</span>
+                                </div>
+                                <button onclick="openTaskModal('${proj.id}', null, '${col.id}')" title="Ajouter une tâche ici" class="p-1 text-slate-400 hover:text-brand-600 hover:bg-white rounded-lg transition-colors">
+                                    <i data-lucide="plus" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+
+                            <!-- Tasks Stack -->
+                            <div class="space-y-3">
+                                ${col.tasks.length === 0 ? `
+                                    <div class="border border-dashed border-slate-300/80 rounded-xl p-6 text-center text-xs text-slate-400">
+                                        Aucune tâche dans cette colonne.<br>Glissez une carte ici ou cliquez sur +.
+                                    </div>
+                                ` : col.tasks.map(task => buildTaskCardHTML(proj, task)).join('')}
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        function buildTaskCardHTML(proj, task) {
+            const member = proj.members.find(m => m.id === task.assigneeId);
+            const isDone = task.status === 'done';
+            const deadlineInfo = getDeadlineStatus(task.dueDate, isDone);
+
+            const priorityBadge = {
+                high: { label: 'Haute', class: 'bg-rose-50 text-rose-600 border-rose-100' },
+                medium: { label: 'Moyenne', class: 'bg-sky-50 text-sky-600 border-sky-100' },
+                low: { label: 'Basse', class: 'bg-slate-100 text-slate-500 border-slate-200' }
+            }[task.priority || 'medium'];
+
+            return `
+                <div 
+                    draggable="true" 
+                    ondragstart="handleDragStart(event, '${task.id}')"
+                    class="bg-white border border-slate-200/90 hover:border-brand-300 rounded-xl p-4 shadow-sm hover:shadow transition-all cursor-grab active:cursor-grabbing group"
+                >
+                    <!-- Top Row: Priority & Actions -->
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-semibold border ${priorityBadge.class}">
+                            Priorité ${priorityBadge.label}
+                        </span>
+                        <div class="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                            <button onclick="openTaskModal('${proj.id}', '${task.id}')" title="Modifier la tâche" class="p-1 text-slate-400 hover:text-brand-600 rounded hover:bg-slate-100">
+                                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                            </button>
+                            <button onclick="deleteTask('${proj.id}', '${task.id}')" title="Supprimer la tâche" class="p-1 text-slate-400 hover:text-rose-600 rounded hover:bg-rose-50">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Title & Description -->
+                    <h4 class="text-sm font-semibold text-slate-900 mb-1 ${isDone ? 'line-through text-slate-400' : ''}">${task.title}</h4>
+                    ${task.description ? `<p class="text-xs text-slate-500 line-clamp-2 mb-3 leading-relaxed">${task.description}</p>` : '<div class="mb-3"></div>'}
+
+                    <!-- Assignee & Deadline -->
+                    <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-slate-100">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="w-6 h-6 rounded-full ${member ? member.avatarColor : 'bg-slate-200 text-slate-600'} text-[10px] font-bold flex items-center justify-center shrink-0">
+                                ${member ? getInitials(member.name) : '?'}
+                            </span>
+                            <span class="text-xs font-medium text-slate-700 truncate">${member ? member.name : 'Non attribuée'}</span>
+                        </div>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium border shrink-0 ${deadlineInfo.class}">
+                            <i data-lucide="${deadlineInfo.icon}" class="w-3 h-3"></i>
+                            ${deadlineInfo.label}
+                        </span>
+                    </div>
+
+                    <!-- Quick Status Switcher Bar (Mobile & Accessibility friendly) -->
+                    <div class="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between gap-1">
+                        <span class="text-[10px] font-medium text-slate-400">État :</span>
+                        <div class="flex items-center gap-1">
+                            <button onclick="updateTaskStatus('${proj.id}', '${task.id}', 'todo')" class="px-2 py-0.5 rounded text-[10px] font-semibold transition-colors ${task.status === 'todo' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}">À faire</button>
+                            <button onclick="updateTaskStatus('${proj.id}', '${task.id}', 'in_progress')" class="px-2 py-0.5 rounded text-[10px] font-semibold transition-colors ${task.status === 'in_progress' ? 'bg-amber-500 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}">En cours</button>
+                            <button onclick="updateTaskStatus('${proj.id}', '${task.id}', 'done')" class="px-2 py-0.5 rounded text-[10px] font-semibold transition-colors ${task.status === 'done' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'}">Terminée</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function buildTaskListTableHTML(proj, tasks) {
+            return `
+                <div class="bg-white border border-slate-200/90 rounded-2xl shadow-sm overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                                    <th class="py-3.5 px-5">Tâche</th>
+                                    <th class="py-3.5 px-4">Membre attribué</th>
+                                    <th class="py-3.5 px-4">Échéance</th>
+                                    <th class="py-3.5 px-4">État</th>
+                                    <th class="py-3.5 px-5 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-sm">
+                                ${tasks.length === 0 ? `
+                                    <tr>
+                                        <td colspan="5" class="py-10 text-center text-slate-400 text-sm">Aucune tâche correspondante.</td>
+                                    </tr>
+                                ` : tasks.map(task => {
+                                    const member = proj.members.find(m => m.id === task.assigneeId);
+                                    const deadlineInfo = getDeadlineStatus(task.dueDate, task.status === 'done');
+                                    return `
+                                        <tr class="hover:bg-slate-50/70 transition-colors">
+                                            <td class="py-3.5 px-5">
+                                                <p class="font-semibold text-slate-900 ${task.status === 'done' ? 'line-through text-slate-400' : ''}">${task.title}</p>
+                                                ${task.description ? `<p class="text-xs text-slate-400 line-clamp-1 mt-0.5">${task.description}</p>` : ''}
+                                            </td>
+                                            <td class="py-3.5 px-4">
+                                                <div class="flex items-center gap-2">
+                                                    <span class="w-6 h-6 rounded-full ${member ? member.avatarColor : 'bg-slate-200'} text-[10px] font-bold flex items-center justify-center">
+                                                        ${member ? getInitials(member.name) : '?'}
+                                                    </span>
+                                                    <span class="text-xs font-medium text-slate-700">${member ? member.name : 'Non attribuée'}</span>
+                                                </div>
+                                            </td>
+                                            <td class="py-3.5 px-4">
+                                                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium border ${deadlineInfo.class}">
+                                                    <i data-lucide="${deadlineInfo.icon}" class="w-3 h-3"></i>
+                                                    ${deadlineInfo.label}
+                                                </span>
+                                            </td>
+                                            <td class="py-3.5 px-4">
+                                                <select onchange="updateTaskStatus('${proj.id}', '${task.id}', this.value)" class="text-xs font-semibold rounded-lg px-2.5 py-1.5 border outline-none cursor-pointer ${
+                                                    task.status === 'done' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                                                    task.status === 'in_progress' ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                                                    'bg-slate-100 text-slate-700 border-slate-200'
+                                                }">
+                                                    <option value="todo" ${task.status === 'todo' ? 'selected' : ''}>À faire</option>
+                                                    <option value="in_progress" ${task.status === 'in_progress' ? 'selected' : ''}>En cours</option>
+                                                    <option value="done" ${task.status === 'done' ? 'selected' : ''}>Terminée</option>
+                                                </select>
+                                            </td>
+                                            <td class="py-3.5 px-5 text-right">
+                                                <div class="inline-flex items-center gap-1">
+                                                    <button onclick="openTaskModal('${proj.id}', '${task.id}')" class="p-1.5 text-slate-400 hover:text-brand-600 rounded-lg hover:bg-slate-100">
+                                                        <i data-lucide="edit-2" class="w-4 h-4"></i>
+                                                    </button>
+                                                    <button onclick="deleteTask('${proj.id}', '${task.id}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50">
+                                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // VIEW 4: MEMBRES & ÉQUIPES
+        // ==========================================
+        function buildTeamViewHTML() {
+            return `
+                <div class="max-w-7xl mx-auto space-y-6">
+                    <div>
+                        <h1 class="text-2xl font-bold text-slate-900">Membres & Répartition des Tâches</h1>
+                        <p class="text-sm text-slate-500">Visualisez la charge de travail de chaque étudiant au sein des différents groupes.</p>
+                    </div>
+
+                    <div class="space-y-6">
+                        ${state.projects.map(proj => {
+                            const c = getColorClasses(proj.color);
+                            return `
+                                <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-sm">
+                                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-100">
+                                        <div>
+                                            <span class="text-xs font-semibold ${c.text}">${proj.course}</span>
+                                            <h2 class="text-lg font-bold text-slate-900">${proj.title}</h2>
+                                        </div>
+                                        <button onclick="openMemberModal('${proj.id}')" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 rounded-xl transition-colors self-start">
+                                            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+                                            <span>Ajouter un membre</span>
+                                        </button>
+                                    </div>
+
+                                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                        ${proj.members.map(member => {
+                                            const memberTasks = proj.tasks.filter(t => t.assigneeId === member.id);
+                                            const doneCount = memberTasks.filter(t => t.status === 'done').length;
+                                            const rate = memberTasks.length > 0 ? Math.round((doneCount / memberTasks.length) * 100) : 0;
+
+                                            return `
+                                                <div class="border border-slate-200/80 rounded-xl p-4 bg-slate-50/40">
+                                                    <div class="flex items-center gap-3 mb-3">
+                                                        <div class="w-10 h-10 rounded-full ${member.avatarColor || 'bg-indigo-100 text-indigo-700'} font-bold text-sm flex items-center justify-center shrink-0">
+                                                            ${getInitials(member.name)}
+                                                        </div>
+                                                        <div class="min-w-0">
+                                                            <h3 class="text-sm font-bold text-slate-900 truncate">${member.name}</h3>
+                                                            <p class="text-xs text-slate-500 truncate">${member.role}</p>
+                                                        </div>
+                                                    </div>
+                                                    ${member.email ? `<p class="text-[11px] text-slate-400 mb-3 truncate">${member.email}</p>` : ''}
+                                                    <div class="pt-3 border-t border-slate-200/70 space-y-1.5">
+                                                        <div class="flex items-center justify-between text-xs">
+                                                            <span class="text-slate-500">Tâches attribuées : <strong>${memberTasks.length}</strong></span>
+                                                            <span class="font-semibold text-emerald-600">${doneCount} terminée(s)</span>
+                                                        </div>
+                                                        <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                                                            <div class="h-full bg-emerald-500 rounded-full" style="width: ${rate}%"></div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            `;
+                                        }).join('')}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // ==========================================
+        // INTERACTIONS: DRAG & DROP, FILTERS, CRUD
+        // ==========================================
+        let draggedTaskId = null;
+
+        function handleDragStart(e, taskId) {
+            draggedTaskId = taskId;
+            e.dataTransfer.effectAllowed = 'move';
+        }
+
+        function handleDragOver(e) {
+            e.preventDefault();
+            e.currentTarget.classList.add('drag-over');
+        }
+
+        function handleDragLeave(e) {
+            e.currentTarget.classList.remove('drag-over');
+        }
+
+        function handleDrop(e, projectId, newStatus) {
+            e.preventDefault();
+            e.currentTarget.classList.remove('drag-over');
+            if (draggedTaskId) {
+                updateTaskStatus(projectId, draggedTaskId, newStatus);
+                draggedTaskId = null;
+            }
+        }
+
+        function setProjectTab(tab) {
+            state.projectTab = tab;
+            renderMainContent();
+        }
+
+        function setTaskMemberFilter(memberId) {
+            state.taskFilterMember = memberId;
+            renderMainContent();
+        }
+
+        // Modal Controls
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        // 1. CRUD PROJET
+        function openProjectModal(projectId = null) {
+            const form = document.getElementById('form-project');
+            form.reset();
+            document.getElementById('project-id').value = projectId || '';
+
+            if (projectId) {
+                const proj = state.projects.find(p => p.id === projectId);
+                if (proj) {
+                    document.getElementById('modal-project-title').textContent = 'Modifier le projet';
+                    document.getElementById('project-title').value = proj.title;
+                    document.getElementById('project-course').value = proj.course;
+                    document.getElementById('project-deadline').value = proj.deadline;
+                    document.getElementById('project-description').value = proj.description || '';
+                    const radio = document.querySelector(`input[name="projectColor"][value="${proj.color}"]`);
+                    if (radio) radio.checked = true;
+                }
+            } else {
+                document.getElementById('modal-project-title').textContent = 'Créer un nouveau projet';
+                // Default deadline +14 days
+                const defaultDate = new Date();
+                defaultDate.setDate(defaultDate.getDate() + 14);
+                document.getElementById('project-deadline').value = defaultDate.toISOString().split('T')[0];
+            }
+            openModal('modal-project');
+        }
+
+        function saveProject(e) {
+            e.preventDefault();
+            const id = document.getElementById('project-id').value;
+            const title = document.getElementById('project-title').value.trim();
+            const course = document.getElementById('project-course').value.trim();
+            const deadline = document.getElementById('project-deadline').value;
+            const description = document.getElementById('project-description').value.trim();
+            const color = document.querySelector('input[name="projectColor"]:checked')?.value || 'indigo';
+
+            if (id) {
+                const proj = state.projects.find(p => p.id === id);
+                if (proj) {
+                    proj.title = title;
+                    proj.course = course;
+                    proj.deadline = deadline;
+                    proj.description = description;
+                    proj.color = color;
+                    showToast('Projet mis à jour avec succès');
+                }
+            } else {
+                const newProj = {
+                    id: 'proj-' + Date.now(),
+                    title,
+                    course,
+                    deadline,
+                    description,
+                    color,
+                    members: [
+                        { id: 'm-' + Date.now(), name: 'Chef de Groupe', role: 'Chef de projet', email: 'etudiant@univ.tn', avatarColor: 'bg-indigo-100 text-indigo-700' }
+                    ],
+                    tasks: []
+                };
+                state.projects.unshift(newProj);
+                state.selectedProjectId = newProj.id;
+                state.currentView = 'project-detail';
+                showToast('Nouveau projet créé !');
+            }
+
+            saveState();
+            closeModal('modal-project');
+            renderAll();
+        }
+
+        function confirmDeleteProject(projectId) {
+            document.getElementById('confirm-title').textContent = 'Supprimer ce projet ?';
+            document.getElementById('confirm-message').textContent = 'Toutes les tâches et les membres associés à ce groupe seront supprimés.';
+            document.getElementById('confirm-action-btn').onclick = () => {
+                state.projects = state.projects.filter(p => p.id !== projectId);
+                if (state.selectedProjectId === projectId) {
+                    state.selectedProjectId = state.projects[0]?.id || null;
+                    state.currentView = 'dashboard';
+                }
+                saveState();
+                closeModal('modal-confirm');
+                renderAll();
+                showToast('Projet supprimé');
+            };
+            openModal('modal-confirm');
+        }
+
+        // 2. CRUD MEMBRES
+        function openMemberModal(projectId) {
+            document.getElementById('form-member').reset();
+            document.getElementById('member-project-id').value = projectId;
+            openModal('modal-member');
+        }
+
+        function saveMember(e) {
+            e.preventDefault();
+            const projectId = document.getElementById('member-project-id').value;
+            const name = document.getElementById('member-name').value.trim();
+            const role = document.getElementById('member-role').value;
+            const email = document.getElementById('member-email').value.trim();
+
+            const avatarPalette = [
+                'bg-indigo-100 text-indigo-700',
+                'bg-emerald-100 text-emerald-700',
+                'bg-amber-100 text-amber-700',
+                'bg-rose-100 text-rose-700',
+                'bg-sky-100 text-sky-700',
+                'bg-purple-100 text-purple-700'
+            ];
+
+            const proj = state.projects.find(p => p.id === projectId);
+            if (proj) {
+                proj.members.push({
+                    id: 'm-' + Date.now(),
+                    name,
+                    role,
+                    email,
+                    avatarColor: avatarPalette[proj.members.length % avatarPalette.length]
+                });
+                saveState();
+                closeModal('modal-member');
+                renderAll();
+                showToast(`${name} a rejoint le groupe`);
+            }
+        }
+
+        function removeMember(projectId, memberId) {
+            const proj = state.projects.find(p => p.id === projectId);
+            if (proj && proj.members.length > 1) {
+                proj.members = proj.members.filter(m => m.id !== memberId);
+                saveState();
+                renderAll();
+                showToast('Membre retiré du groupe');
+            }
+        }
+
+        // 3. CRUD TÂCHES & ÉTATS
+        function openTaskModal(projectId, taskId = null, defaultStatus = 'todo') {
+            const proj = state.projects.find(p => p.id === projectId);
+            if (!proj) return;
+
+            document.getElementById('form-task').reset();
+            document.getElementById('task-project-id').value = projectId;
+            document.getElementById('task-id').value = taskId || '';
+
+            // Populate member dropdown
+            const assigneeSelect = document.getElementById('task-assignee');
+            assigneeSelect.innerHTML = proj.members.map(m => `<option value="${m.id}">${m.name} (${m.role})</option>`).join('');
+
+            if (taskId) {
+                const task = proj.tasks.find(t => t.id === taskId);
+                if (task) {
+                    document.getElementById('modal-task-title').textContent = 'Modifier la tâche';
+                    document.getElementById('task-title').value = task.title;
+                    document.getElementById('task-assignee').value = task.assigneeId;
+                    document.getElementById('task-due-date').value = task.dueDate;
+                    document.getElementById('task-status').value = task.status;
+                    document.getElementById('task-priority').value = task.priority || 'medium';
+                    document.getElementById('task-description').value = task.description || '';
+                }
+            } else {
+                document.getElementById('modal-task-title').textContent = 'Créer et attribuer une tâche';
+                document.getElementById('task-status').value = defaultStatus;
+                const defaultDue = new Date();
+                defaultDue.setDate(defaultDue.getDate() + 5);
+                document.getElementById('task-due-date').value = defaultDue.toISOString().split('T')[0];
+            }
+
+            openModal('modal-task');
+        }
+
+        function saveTask(e) {
+            e.preventDefault();
+            const projectId = document.getElementById('task-project-id').value;
+            const taskId = document.getElementById('task-id').value;
+            const title = document.getElementById('task-title').value.trim();
+            const assigneeId = document.getElementById('task-assignee').value;
+            const dueDate = document.getElementById('task-due-date').value;
+            const status = document.getElementById('task-status').value;
+            const priority = document.getElementById('task-priority').value;
+            const description = document.getElementById('task-description').value.trim();
+
+            const proj = state.projects.find(p => p.id === projectId);
+            if (!proj) return;
+
+            if (taskId) {
+                const task = proj.tasks.find(t => t.id === taskId);
+                if (task) {
+                    task.title = title;
+                    task.assigneeId = assigneeId;
+                    task.dueDate = dueDate;
+                    task.status = status;
+                    task.priority = priority;
+                    task.description = description;
+                    showToast('Tâche mise à jour');
+                }
+            } else {
+                proj.tasks.push({
+                    id: 't-' + Date.now(),
+                    title,
+                    assigneeId,
+                    dueDate,
+                    status,
+                    priority,
+                    description
+                });
+                showToast('Tâche créée et attribuée');
+            }
+
+            saveState();
+            closeModal('modal-task');
+            renderAll();
+        }
+
+        function updateTaskStatus(projectId, taskId, newStatus) {
+            const proj = state.projects.find(p => p.id === projectId);
+            if (!proj) return;
+            const task = proj.tasks.find(t => t.id === taskId);
+            if (task && task.status !== newStatus) {
+                task.status = newStatus;
+                saveState();
+                renderAll();
+                const statusLabels = { todo: 'À faire', in_progress: 'En cours', done: 'Terminée' };
+                showToast(`État modifié : ${statusLabels[newStatus]}`);
+            }
+        }
+
+        function deleteTask(projectId, taskId) {
+            const proj = state.projects.find(p => p.id === projectId);
+            if (!proj) return;
+            proj.tasks = proj.tasks.filter(t => t.id !== taskId);
+            saveState();
+            renderAll();
+            showToast('Tâche supprimée');
+        }
+
+        // Reset Demo Data
+        function confirmResetDemo() {
+            document.getElementById('confirm-title').textContent = 'Réinitialiser la démonstration ?';
+            document.getElementById('confirm-message').textContent = 'Cela restaurera les 3 projets universitaires d’exemple initiaux.';
+            document.getElementById('confirm-action-btn').onclick = () => {
+                localStorage.removeItem(STORAGE_KEY);
+                state.projects = JSON.parse(JSON.stringify(DEFAULT_DATA.projects));
+                state.selectedProjectId = state.projects[0].id;
+                state.currentView = 'dashboard';
+                saveState();
+                closeModal('modal-confirm');
+                renderAll();
+                showToast('Données de démonstration restaurées');
+            };
+            openModal('modal-confirm');
+        }
+
+        // Boot application on window load
+        window.addEventListener('DOMContentLoaded', initApp);
+    </script>
+</body>
+</html>
